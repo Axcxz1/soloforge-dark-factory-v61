@@ -19,6 +19,7 @@ class Universe:
         self.needed_by = {}
         self.absent = {}
         self.impossible = set()
+        self.common = {}
         self.shared = 0
         for col in columns.values():
             self.owner.extend([col] * len(col.codes))
@@ -45,6 +46,90 @@ class Universe:
         for i in range(len(self.owner)):
             reverse ^= toggle[i]
             self.conflict[i] |= reverse
+
+    def common_conflicts(self, options):
+        """Values unsupported by every possible destination in one column."""
+        if not (options & (options - 1)):
+            return self.conflict[options.bit_length() - 1]
+        if options in self.common:
+            return self.common[options]
+        blocked = -1
+        for i in indices(options):
+            blocked &= self.conflict[i]
+            if not blocked:
+                break
+        if len(self.common) < 8192:
+            self.common[options] = blocked
+        return blocked
+
+    def supported(self, domain, live, required, paid, credit):
+        """Necessary conditions only. Keep original branch order in search."""
+        while True:
+            forbidden = fixed = charge = cost = 0
+            for j in indices(required):
+                choices = domain & self.owner[j].mask
+                if not choices:
+                    return 0
+                if not choices & paid:
+                    cost += 1
+                    if cost > credit:
+                        return 0
+                    charge |= choices
+                forbidden |= self.common_conflicts(choices)
+
+            # An optional package may stay, even if it is inconsistent with
+            # another unchanged package. It can only forbid destinations.
+            optional = live & ~required
+            for j in indices(optional):
+                rejects = self.conflict[j] & domain
+                if rejects:
+                    choices = domain & self.owner[j].mask
+                    if choices:
+                        rejects &= self.common_conflicts(choices)
+                    fixed |= rejects
+
+            # If the mandatory columns consume all credit, only those
+            # which have no paid option may use an unpaid destination.
+            allowed = domain & ~(forbidden | fixed)
+            if cost == credit:
+                allowed &= paid | charge
+            extra = optional & forbidden
+            if not extra and allowed == domain:
+                break
+            required |= extra
+            domain = allowed
+
+        # Different versions may force different supports. Even when no
+        # particular support is mandatory, each column must pay at least
+        # its cheapest additional cost. Sum only disjoint sets of possible
+        # payers, so a shared prerequisite is never charged twice.
+        if cost < credit and optional and required.bit_count() > 1:
+            unpaid = optional
+            if paid:
+                for j in indices(optional):
+                    if domain & self.owner[j].mask & paid:
+                        unpaid ^= 1 << j
+            if unpaid:
+                for j in indices(required):
+                    choices = domain & self.owner[j].mask
+                    has_paid = bool(choices & paid)
+                    minimum = credit + 1
+                    payers = 0
+                    for i in indices(choices):
+                        support = self.conflict[i] & unpaid
+                        premium = has_paid and not ((1 << i) & paid)
+                        minimum = min(minimum, support.bit_count() + premium)
+                        if not minimum:
+                            break
+                        payers |= support
+                    if minimum:
+                        cost += minimum
+                        if cost > credit:
+                            return 0
+                        unpaid &= ~payers
+                        if not unpaid:
+                            break
+        return domain
 
     def missing(self, installed):
         names = frozenset(installed)
@@ -168,6 +253,9 @@ class Options:
                 return (extra + int(not (1 << i) & paid), -self.gain(i), -i)
 
             if width > 1:
+                # Prune using implied moves as well as explicit ones. Keep
+                # preference and search order unchanged for surviving choices.
+                branch &= world.supported(domain, live, forced, paid, credit)
                 order = sorted(indices(branch), key=priority)
             else:
                 order = indices(branch)

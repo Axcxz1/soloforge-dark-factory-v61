@@ -135,8 +135,18 @@ Exclude yanked targets and releases needing absent packages. A selected
 release removes incompatible choices, including those that reject it. Two
 untouched installations are allowed to remain inconsistent. A conflicting
 installed neighbor must also move, so search its remaining domain, taking
-the narrowest forced domain first. Prune only impossible branches, including
-those where too many distinct packages need unpaid slots. A failed set of
+the narrowest forced domain first.
+
+Before branching, intersect the conflict masks of each forced package's
+remaining versions. Every version they all reject is unavailable. A
+rejected current version forces that package to move as well. Repeat until
+no more domains shrink and no more moves become necessary. Only a forced
+package without an already paid destination must spend a slot. If these
+use up the budget, other upgrades must be free. When multiple alternatives
+force different packages, count the cheapest additional support cost using
+only disjoint sets of unpaid packages. This avoids charging a common
+prerequisite more than once. The bounds remove impossible branches and
+leave the order of feasible proposals intact. A failed set of
 domains can be reused with identical live versions, required moves, paid
 choices and credit. No retry count or timeout truncates a feasibility proof.
 
@@ -151,7 +161,7 @@ one-second bound on all adversarial constraint graphs is unverified.
 
 ## Extra checks
 
-With Python 3.12, run `python -B -m unittest -v test_service test_stage3`. Tests start
+With Python 3.12, run `python -B -m unittest -v test_service test_stage3 test_budget`. Tests start
 temporary instances on loopback, exercise hard-stop recovery, an independent
 restore, concurrent writes, version aliases, yanks, freezes, filtered pages
 and exposure transitions, then remove their temporary databases.
@@ -202,3 +212,10 @@ releases, 600 advisories and a 30-package dependency cycle with 29 and
 EXPOSURE_STAGE2_PORT=8082 python -B -m unittest -v test_stage3.History.test_stage2
 EXPOSURE_CHAIN=1 python -B -m unittest -v test_stage3.History.test_chain
 ```
+
+For the tight-budget regressions alone, run
+`python -B -m unittest -v test_budget`. The HTTP cases include 23 and
+30 installed packages with one slot too few and with the exact budget.
+They check the one-second request limit and the selected library ranges.
+Additional cases cover alternative libraries, one library shared across
+clients, a prepaid older target and a fully prepaid extension.
