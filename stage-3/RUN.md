@@ -109,14 +109,17 @@ the weights from severity and exploitation, so a flag updates just one
 bit in each mask. Risk includes current criticality and a fivefold charge
 strictly after a deadline.
 
-First compare legal single-package moves that close an exposure, charging
-both retained overdue penalties and risk introduced by the target. Prefer
-the newest of equally good versions. This can prevent a repeated patch but
-leaves fewer options later. Group installations that prefer the same
-non-plain release and rank the combined relief per slot. Plain installations
-each compete for their own slot. When budget remains, search for simultaneous
-moves, even if a mandatory move increases risk. Fill positive opportunities
-on already paid shared slots even after reaching the slot limit.
+For each affected installation, take the best legal single or, if none
+is possible, search for a simultaneous repair. Price the entire bundle,
+charging retained overdue penalties as well as risk introduced by any
+target. Prefer newer versions on equal relief. This can prevent a repeated
+patch but leaves fewer options later. Group identical non-plain bundles
+across deployments. Rank total relief divided by distinct slots. A plain
+upgrade always takes its own slot. Recheck against selected moves, complete
+any remaining mandatory work and use already paid slots for additional
+beneficial moves. A legal plan can still introduce risk when no better
+closing move fits. This greedy ranking does not optimize over all possible
+combinations of intersecting bundles.
 
 Estimate the wait for another patch from the next available window, with
 a floor of half the time to drain today's work at current capacity, rounded

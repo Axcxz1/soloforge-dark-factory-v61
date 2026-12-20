@@ -2,6 +2,7 @@
 
 from bisect import bisect_left
 from collections import defaultdict
+from fractions import Fraction
 from itertools import accumulate
 
 from constraints import Options, Universe, span
@@ -126,21 +127,35 @@ def markets(fleet, day, slots):
 
 def offers(active, slots):
     groups = defaultdict(list)
+    proposals = {}
     for name, state in active.items():
+        covered = 0
         for col, targets in state.roots.items():
             single = targets & ~state.blocked
             if single:
-                i = state.best(single)
-                benefit = state.gain(i) * state.dep.record["criticality"]
+                moves = 1 << state.best(single)
+            elif slots > 1 and not targets & covered:
+                # Same installed releases, pricing and anchor have the
+                # same preferred completion before any credits are spent.
+                key = state.live, state.horizon, tuple(state.late), targets
+                if key not in proposals:
+                    proposals[key] = state.bundle(targets, 0, slots)
+                moves = proposals[key]
+                covered |= moves
+            else:
+                continue
+            if moves:
+                relief = sum(state.gain(i) for i in indices(moves))
+                benefit = relief * state.dep.record["criticality"]
                 owner = name if col.pkg[0] == "plain" else ""
-                groups[i, owner].append((benefit, name))
+                groups[moves, owner].append((benefit, name))
 
     ranked = []
-    for (i, _), members in groups.items():
-        if len(groups) >= slots:
-            members = [m for m in members if m[0] > 0] or [max(members)]
-        score = sum(gain for gain, _ in members)
-        ranked.append((-score, sorted(name for _, name in members), i))
+    for (moves, _), members in groups.items():
+        # Charge the whole bundle, including any risk on its prerequisites.
+        members = [m for m in members if m[0] > 0] or [max(members)]
+        score = Fraction(sum(gain for gain, _ in members), moves.bit_count())
+        ranked.append((-score, sorted(name for _, name in members), moves))
     return sorted(ranked)
 
 
@@ -150,19 +165,23 @@ def plan(fleet, day, slots):
     world, active = markets(fleet, day, slots)
     paid = 0
     left = slots
-    for _, names, i in offers(active, slots):
+    for _, names, moves in offers(active, slots):
         if not left:
             break
-        bit = 1 << i
+        cost = (moves & ~paid).bit_count()
+        if cost > left:
+            continue
         used = False
         for name in names:
             state = active[name]
-            if bit & state.pool:
-                state.accept(bit)
+            # Overlapping proposals may now need a different completion.
+            # Defer those to the search with the actual pinned destinations.
+            if moves & state.pool == moves:
+                state.accept(moves)
                 used = True
         if used:
-            left -= 1
-            paid |= bit & world.shared
+            left -= cost
+            paid |= moves & world.shared
 
     # Rule 4. Test every remaining anchor while there is room. If an
     # extension were possible later, its union with all intervening moves
