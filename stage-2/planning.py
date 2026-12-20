@@ -1,4 +1,4 @@
-"""Choose a net loss reduction for each installation, then price shared slots."""
+"""Price a joint patch and the additional relief of more specific targets."""
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -68,13 +68,15 @@ class Targets:
                     extra[hi] -= penalty
         correction = sum(extra[:first])
         best = None
+        gains = [0] * len(self.masks)
         for j in range(first, len(self.masks)):
             correction += extra[j]
             if before & ~self.masks[j]:
                 gain = now - self.cost[j] * horizon - correction
+                gains[j] = gain
                 if best is None or gain >= best[0]:
-                    best = gain, self.spelling[j]
-        return best
+                    best = gain, j
+        return best[0], best[1], gains
 
 
 def candidates(fleet, day, slots):
@@ -109,28 +111,69 @@ def candidates(fleet, day, slots):
         horizon = max(wait, gap)
         late = dep.late_days(catalog, day, horizon)
         for pkg, pair in packages:
-            gain, version = markets[pkg].best(pair, horizon, late)
-            yield gain * dep.record["criticality"], name, pkg, version
+            market = markets[pkg]
+            gain, j, gains = market.best(pair, horizon, late)
+            scale = dep.record["criticality"]
+            yield pkg, market, j, name, gain * scale, scale, gains
+
+
+def offers(fleet, day, slots):
+    """Each initial group is a distinct slot at individual optima."""
+    groups = defaultdict(list)
+    markets = {}
+    for pkg, market, j, name, gain, scale, gains in candidates(fleet, day, slots):
+        markets[pkg] = market
+        owner = name if pkg[0] == "plain" else ""
+        groups[pkg, j, owner].append((name, gain, scale, gains))
+
+    # When capacity suffices, use individual optima. With spare slots all
+    # closable installations must move, even when the net gain is negative.
+    if len(groups) <= slots:
+        for (pkg, j, _), members in groups.items():
+            if len(groups) == slots:
+                members = useful(members)
+            yield 0, 0, [m[0] for m in members], pkg, markets[pkg].spelling[j]
+        return
+
+    shared = defaultdict(dict)
+    for (pkg, j, _), members in groups.items():
+        chosen = useful(members)
+        if pkg[0] == "plain" or chosen[0][1] <= 0:
+            name, gain, _, _ = chosen[0]
+            yield -gain, 0, [name], pkg, markets[pkg].spelling[j]
+        else:
+            shared[pkg][j] = chosen
+
+    for pkg, choices in shared.items():
+        spelling = markets[pkg].spelling
+        # Compare destinations somebody prefers. This guarantees the
+        # winning slot keeps a member even if all refinements are funded.
+        rows = [row for group in choices.values() for row in group]
+        total, winner = max((sum(scale * max(0, gains[j]) for _, _, scale, gains in rows), j)
+                            for j in choices)
+        names = sorted(name for name, _, _, gains in rows if gains[winner] > 0)
+        yield -total, 0, names, pkg, spelling[winner]
+        for j, group in choices.items():
+            if j == winner:
+                continue
+            # An extra slot can serve unreached installations and improve
+            # covered ones. Count only the value beyond the joint move.
+            gain = sum(best - scale * max(0, gains[winner]) for _, best, scale, gains in group)
+            yield -gain, 1, sorted(m[0] for m in group), pkg, spelling[j]
+
+
+def useful(members):
+    return [m for m in members if m[1] > 0] or [max(members, key=lambda m: (m[1], m[0]))]
 
 
 def plan(fleet, day, slots):
     if not slots:
         return []
-    groups = defaultdict(list)
-    for gain, name, pkg, version in candidates(fleet, day, slots):
-        owner = name if pkg[0] == "plain" else ""
-        groups[pkg, version, owner].append((gain, name))
-
-    # If we cannot fill the budget, every closable pair is mandatory.
-    # Otherwise omit harmful extras and keep one representative for each
-    # nonpositive group that might be necessary to reach the slot count.
-    ranked = []
-    for (pkg, version, _), members in groups.items():
-        if len(groups) >= slots:
-            members = [m for m in members if m[0] > 0] or [max(members)]
-        score = sum(gain for gain, _ in members)
-        names = sorted(name for _, name in members)
-        ranked.append((-score, names, pkg, version))
-    ranked.sort()
+    # A joint offer dominates every refinement of that package. Sort
+    # joint offers first on ties, then overwrite just the refined rows.
+    chosen = {}
+    for _, _, names, pkg, version in sorted(offers(fleet, day, slots))[:slots]:
+        for name in names:
+            chosen[name, pkg] = version
     return [{"deployment_id": name, "ecosystem": pkg[0], "package": pkg[1], "version": version}
-            for _, names, pkg, version in ranked[:slots] for name in names]
+            for (name, pkg), version in chosen.items()]

@@ -317,6 +317,23 @@ class Api(unittest.TestCase):
         self.assertEqual(len(moves), 3)
         self.assertTrue(all(m["version"] == "2" and m["ecosystem"] == "heron" for m in moves))
 
+    def test_compromise_and_refinement(self):
+        # First choices save 80 and 65 separately. The joint choice saves
+        # 75 + 65 in one slot. With two slots prefer both individual bests.
+        self.call("/_test/reset", setup_data(2), status=204)
+        item = dict(ecosystem="heron", package="p")
+        for v, severity in enumerate([100, 20, 90, 25], start=1):
+            self.call("/releases", dict(item, day=0, version=str(v)), "feed", 201)
+            ad = advisory(f"A{v}", severity, str(v), str(v + 1))
+            self.call("/advisories", dict(ad, **item), "feed", 201)
+        for i, v in enumerate(["1", "3"]):
+            scan = {"day": 0, "packages": [dict(item, version=v)]}
+            self.call(f"/deployments/d{i:03}/scans", scan, "scanner")
+        for slots, first in [(1, "4"), (2, "2")]:
+            moves = self.call("/plans", dict(day=slots, slots=slots), status=201)["plan"]["upgrades"]
+            self.assertEqual({m["deployment_id"]: m["version"] for m in moves},
+                             {"d000": first, "d001": "4"})
+
     def test_concurrent(self):
         def duplicate(_):
             return self.call("/releases", dict(release(1), day=0), "feed", 201, "same")

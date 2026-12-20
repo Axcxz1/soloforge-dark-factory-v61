@@ -88,10 +88,14 @@ strictly after a deadline.
 Compare all newer legal release profiles that close something. Count
 overdue penalties retained and exposures opened by the target. Prefer the
 newest of equally good versions. This can prevent a repeated patch but
-leaves fewer options later. Group installations that prefer the same
-non-plain release and rank the combined relief per slot. Plain installations
-each compete for their own slot. If there are too few groups, include
-every closable pair, even when a replacement carries more risk.
+leaves fewer options later. Plain installations each compete for
+their own slot. Under contention, compare each preferred non-plain release
+as a common destination for all installations it benefits. Rank the best
+common offer by the total relief. Additional slots for this package compete
+on their incremental value beyond that offer. Each additional slot replaces
+assignments only for installations that prefer its release. If there are too
+few groups, include every closable pair, even when a replacement carries more
+risk. The single common offer can miss a better combination of two compromises.
 
 Estimate the wait for another patch from the next available window, with
 a floor of half the time to drain today's work at current capacity, rounded
