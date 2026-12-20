@@ -158,6 +158,17 @@ def offers(active, slots):
     return groups
 
 
+def expected_gain(state, i):
+    """Relative completion estimate with one prior success and one failure.
+
+    Treat a still-unchanged version as weak evidence against another
+    attempt. This affects competition only, never the legal move set.
+    """
+    gain = state.gain(i)
+    n = state.dep.attempts.get(state.world.owner[i].pkg, 0)
+    return Fraction(2 * gain, 2 + n) if n else gain
+
+
 def allocate(world, active, slots):
     """Reprice bundles when another choice changes their cost or members."""
     groups = offers(active, slots)
@@ -182,7 +193,7 @@ def allocate(world, active, slots):
             if not extra or extra & ~state.pool:
                 continue
             # Prior paid targets on this installation earn no second gain.
-            gain = sum(state.gain(i) for i in indices(extra))
+            gain = sum(expected_gain(state, i) for i in indices(extra))
             members.append((gain * state.dep.record["criticality"], name))
         if not members:
             generation.pop(key, None)

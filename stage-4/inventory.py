@@ -211,6 +211,7 @@ class Deployment:
     def __init__(self, config):
         self.record = dict(config, packages=[], last_scan_day=None)
         self.runs = {}
+        self.attempts = {}
         self.spelling = {}
         self.roots = None
         self.timeline = Timeline()
@@ -307,6 +308,9 @@ class Deployment:
             self._ordered.clear()
             self.profile = None
         if day == record["last_scan_day"]:
+            if self.attempts:
+                self.attempts = {p: n for p, n in self.attempts.items()
+                                 if runs.get(p) == self.runs[p]}
             self.spelling, self.runs = names, runs
             self.roots = None
 

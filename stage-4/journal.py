@@ -41,9 +41,7 @@ def replay(fleet, meta, payload):
     if action == "knowledge_floor":
         fleet.knowledge_floor = day
     if status in (200, 201):
-        # The day suffices for a plan. Its (possibly very large) original
-        # response is still in the journal, ready for an exact retry.
-        result = None if action == "plan" else json.loads(payload)
+        result = json.loads(payload)
         if action in ("scan", "change"):
             for item in result["deployment"]["packages"]:
                 item.setdefault("ecosystem", "plain")

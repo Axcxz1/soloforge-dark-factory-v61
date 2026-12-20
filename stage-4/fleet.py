@@ -296,3 +296,9 @@ class Fleet:
             self.rotate(owner(result["token"]), detail)
         elif action == "plan":
             self.last_plan = day
+            # A subsequent plan can only run on a later day. Until a
+            # different version is observed, these attempts are unresolved.
+            for move in result["plan"]["upgrades"]:
+                dep = self.deployments[move["deployment_id"]]
+                pkg = move.get("ecosystem", "plain"), move["package"]
+                dep.attempts[pkg] = dep.attempts.get(pkg, 0) + 1

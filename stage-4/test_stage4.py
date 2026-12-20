@@ -129,6 +129,20 @@ class Revisions(unittest.TestCase):
         self.assertEqual(self.call("/summary?as_of=3&known=15")["risk"], 325)
         self.assertEqual(self.call("/summary?as_of=16")["risk"], 0)
 
+    def test_unconfirmed_competition(self):
+        for p, severity in (("a", 90), ("b", 75)):
+            for v in (1, 2):
+                self.call("/releases", dict(common.release(v, p), day=0), "feed", 201)
+            data = dict(common.advisory(p, severity, upper="2.0.0"), package=p)
+            self.call("/advisories", data, "feed", 201)
+        self.scan(0, [common.release(1, p) for p in ("a", "b")])
+        self.assertEqual(self.moves(0, 1)[0]["package"], "a")
+        self.transfer()
+        self.assertEqual(self.moves(1, 1)[0]["package"], "b")
+        self.assertEqual(self.moves(2, 1)[0]["package"], "a")
+        self.scan(2, [common.release(1, "a"), common.release(2, "b")])
+        self.assertEqual(self.moves(3, 1)[0]["package"], "a")
+
     def test_boundaries_and_failures(self):
         self.publish("p")
         self.publish("p", "2")

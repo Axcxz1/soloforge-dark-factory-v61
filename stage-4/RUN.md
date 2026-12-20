@@ -161,6 +161,12 @@ Only unaccepted exposures can anchor a proposal. Subtract accepted days
 from charges even on newly introduced exposures, then add any payable
 overdue days for retained exposures. A plan does not change what runs.
 Failed upgrades can be proposed again without requiring a new scan first.
+In competition for slots, multiply relief by 2/(2+n), where n counts
+earlier proposals on the same installation since the last observed
+version change. This compares the completion estimate from a uniform
+prior and n apparent failures with that for a new decision. A delayed
+scan or independent reinstallation can make this estimate inaccurate.
+No amount of uncertainty removes an otherwise mandatory repair.
 
 Each release is one bit. Merged advisory intervals give costs by prefix
 sum. Requirement ranges and a reverse sweep build symmetric conflict masks.
