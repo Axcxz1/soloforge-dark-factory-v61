@@ -88,21 +88,22 @@ strictly after a deadline.
 Compare all newer legal release profiles that close something. Count
 overdue penalties retained and exposures opened by the target. Prefer the
 newest of equally good versions. This can prevent a repeated patch but
-leaves fewer options later. Plain installations each compete for
-their own slot. Under contention, compare each preferred non-plain release
-as a common destination for all installations it benefits. Rank the best
-common offer by the total relief. Additional slots for this package compete
-on their incremental value beyond that offer. Each additional slot replaces
-assignments only for installations that prefer its release. If there are too
-few groups, include every closable pair, even when a replacement carries more
-risk. The single common offer can miss a better combination of two compromises.
+leaves fewer options later. Group installations that prefer the same
+non-plain release and rank the combined relief per slot. Plain installations
+each compete for their own slot. If there are too few groups, include
+every closable pair, even when a replacement carries more risk.
 
 Estimate the wait for another patch from the next available window, with
 a floor of half the time to drain today's work at current capacity, rounded
 up. Count a shared package once in that estimate. Cap the horizon at seven
-days and hold the feed fixed. Newly exposed advisories cannot become
-overdue within this horizon. A future freeze, release, exploitation flag,
-capacity change or independent installation can change the true value.
+days. Use the known flags today. For future days estimate the additional
+weight if each unflagged advisory becomes exploited, using its likelihood
+per mille once across the future portion of the horizon. This assumption
+affects planning only. It can favor a speculative threat over a larger
+confirmed cost when the likelihood is poorly calibrated or exploitation
+happens too late. Newly exposed advisories cannot become overdue within
+this horizon. A future freeze, release, capacity change or independent
+installation can also change the true value.
 
 The planner merges disjoint ranges and uses difference arrays over sorted
 release profiles for the base cost and overdue corrections. Results are

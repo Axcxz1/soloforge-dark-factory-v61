@@ -317,22 +317,22 @@ class Api(unittest.TestCase):
         self.assertEqual(len(moves), 3)
         self.assertTrue(all(m["version"] == "2" and m["ecosystem"] == "heron" for m in moves))
 
-    def test_compromise_and_refinement(self):
-        # First choices save 80 and 65 separately. The joint choice saves
-        # 75 + 65 in one slot. With two slots prefer both individual bests.
+    def test_likelihood_only_affects_the_future(self):
         self.call("/_test/reset", setup_data(2), status=204)
-        item = dict(ecosystem="heron", package="p")
-        for v, severity in enumerate([100, 20, 90, 25], start=1):
-            self.call("/releases", dict(item, day=0, version=str(v)), "feed", 201)
-            ad = advisory(f"A{v}", severity, str(v), str(v + 1))
-            self.call("/advisories", dict(ad, **item), "feed", 201)
-        for i, v in enumerate(["1", "3"]):
-            scan = {"day": 0, "packages": [dict(item, version=v)]}
-            self.call(f"/deployments/d{i:03}/scans", scan, "scanner")
-        for slots, first in [(1, "4"), (2, "2")]:
-            moves = self.call("/plans", dict(day=slots, slots=slots), status=201)["plan"]["upgrades"]
-            self.assertEqual({m["deployment_id"]: m["version"] for m in moves},
-                             {"d000": first, "d001": "4"})
+        for i, (severity, likelihood) in enumerate([(90, 0), (50, 500)]):
+            pkg = f"p{i}"
+            for v in (1, 2):
+                self.call("/releases", dict(release(v, pkg), day=0), "feed", 201)
+            ad = dict(advisory(pkg, severity, upper="2.0.0"), package=pkg, likelihood=likelihood)
+            self.call("/advisories", ad, "feed", 201)
+            self.call(f"/deployments/d{i:03}/scans", dict(day=0, packages=[release(1, pkg)]), "scanner")
+        now = self.call("/plans", dict(day=0, slots=1), status=201)["plan"]["upgrades"]
+        self.assertEqual(now[0]["package"], "p0")
+        for i in range(2):
+            self.call(f"/deployments/d{i:03}/changes", dict(day=1, windows=[1]))
+        week = self.call("/plans", dict(day=1, slots=1), status=201)["plan"]["upgrades"]
+        self.assertEqual(week[0]["package"], "p1")
+        self.assertEqual(self.call("/summary")["risk"], 700)
 
     def test_concurrent(self):
         def duplicate(_):
