@@ -1,0 +1,200 @@
+# Exposure · Stage 3
+
+Run these commands from this directory with Docker.
+
+```sh
+docker build -t exposure-3 .
+docker run --name exposure-3 -e PORT=8080 -p 127.0.0.1:8080:8080 exposure-3
+```
+
+Readiness is `GET /health`. The image uses Python 3.12 and its standard
+library. No network access is needed by the running service. For a direct
+local launch in a writable directory use `python -B -u app.py`. The port
+defaults to 8080.
+
+Initialize the service locally, for example with this synthetic fleet.
+
+```sh
+curl -i -H 'Content-Type: application/json' -d '{"teams":[{"team_id":"blue","token":"example-team"}],"deployments":[{"deployment_id":"web","team_id":"blue","criticality":4,"windows":[0,3]}],"feed_token":"example-feed","scanner_token":"example-scanner","ops_token":"example-ops"}' http://127.0.0.1:8080/_test/reset
+curl -H 'Authorization: Bearer example-ops' http://127.0.0.1:8080/summary
+```
+
+Normal writes also take an `Idempotency-Key` header. A caller keeps its
+keys across token changes. Use a fresh key to change a request or to try
+an operation again after a refusal. Body object member order is ignored.
+Team and deployment identifiers have separate namespaces.
+
+## Persistence and transfer
+
+Use one process per working directory. A lock serializes decisions, writes
+and reads of the live projection. Socket I/O occurs outside that lock.
+SQLite uses WAL and FULL synchronization. Each acknowledged operation and
+its retry result share one committed row. Successes carry the information
+needed to reconstruct all changes from the reset, including exact plan
+outputs. Refusals have no effect on the fleet or its clock. Restart the same
+container with `docker start exposure-3` to retain the database. Removing
+the container also removes its writable layer.
+
+The test endpoints are unauthenticated and exports contain all tokens.
+Keep the service isolated and protect backups like credentials. To transfer
+between two running instances on ports 8080 and 8081, run
+
+```sh
+curl -fsS http://127.0.0.1:8080/_test/export | curl -fsS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8081/_test/import
+```
+
+The importer accepts original stage 1 and stage 2 exports. It reconstructs
+missing ecosystems as plain, treats legacy releases as having no requirements
+and preserves the exact original reply records, including refusals and plans.
+After a stage 2 import, historical reads cannot precede its last accepted
+day. A private journal entry preserves this floor through restarts and onward
+transfers. Direct stage 1 imports retain their full available history.
+New exports authenticate the stage 3 format identifier along with the data.
+
+The versioned envelope carries a base64 stream of length-prefixed compressed
+records and a SHA-256 HMAC. The default format key is common to independently
+built instances. It detects changes during transfer but is public to readers
+of the source. To authenticate transfers across a private group of instances,
+set the same private `EXPOSURE_TRANSFER_KEY` on all of them. A failed import
+leaves the current database and in-memory view intact. Export size, fresh
+export time, import and startup replay grow with recorded history. An
+unchanged export is cached. Base64 encoding and authentication are updated
+incrementally on writes. Ordinary requests use indexed retry lookups.
+
+## Dashboard
+
+Open [the dashboard](http://127.0.0.1:8080/dashboard) and enter the ops
+token. In the example above use `example-ops`. Refresh keeps the current
+filter. All four totals describe the entire fleet. The list shows the
+first 50 matching rows in deployment and advisory order. Exploitation takes
+precedence over overdue status. The page makes only same-origin requests
+and stores no token in browser storage. An edit to the token clears the
+view. A failed refresh keeps the most recent successful view unless access
+was denied. The summary and page are successive reads. A concurrent write
+can land between them.
+
+## Reading the past
+
+Use `?as_of=3` on `/deployments/web`, `/summary` or `/exposures` to see the
+end of day 3. Valid days run from the import floor (otherwise zero) through
+the last accepted day, including days without requests. Normal access rules,
+filters and cursors still apply. Today's answers reflect all writes so far.
+
+Each deployment saves one compact snapshot before its first change on a
+later day. Scans replace the spelling map, so older snapshots keep their
+exact version strings. Each snapshot records open bits and which of them
+opened that day. Look back for each bit's last opening, including a same-day
+close and reopen. Flag masks are indexed separately by day. A cold summary
+may visit every changed deployment-day. Cache only summary results and
+invalidate the affected day on a write. No historical query replays the
+request log.
+
+A release can include up to ten same-ecosystem requirements in `requires`.
+An exposure's `via` lists installed top-level ancestors in name order. Each
+root traverses installed edges once regardless of whether ranges hold. A
+visited set per root avoids duplicates and terminates on cycles.
+
+## Records and planning
+
+The catalog indexes each release by ecosystem, name and an immutable
+version ordering key. The requested spelling stays on the wire. Scans can
+name equivalent or yanked builds. An upgrade always names an available
+release as published. Freeze intervals include both endpoints.
+
+Each advisory occupies one bit. Each deployment groups open bits by day
+opened. Replacing a scan retains the intersection and assigns today's date
+only to new bits. For summaries, prefix unions of opening days and one
+binary search per grace period identify overdue bits. Ten bit masks encode
+the weights from severity and exploitation, so a flag updates just one
+bit in each mask. Risk includes current criticality and a fivefold charge
+strictly after a deadline.
+
+First compare legal single-package moves that close an exposure, charging
+both retained overdue penalties and risk introduced by the target. Prefer
+the newest of equally good versions. This can prevent a repeated patch but
+leaves fewer options later. Group installations that prefer the same
+non-plain release and rank the combined relief per slot. Plain installations
+each compete for their own slot. When budget remains, search for simultaneous
+moves, even if a mandatory move increases risk. Fill positive opportunities
+on already paid shared slots even after reaching the slot limit.
+
+Estimate the wait for another patch from the next available window, with
+a floor of half the time to drain today's work at current capacity, rounded
+up. Count a shared package once in that estimate. Cap the horizon at seven
+days and hold the feed fixed. Newly exposed advisories cannot become
+overdue within this horizon. A future freeze, release, exploitation flag,
+capacity change or independent installation can change the true value.
+
+Each release is one bit. Merged advisory intervals give costs by prefix
+sum. Requirement ranges and a reverse sweep build symmetric conflict masks.
+Exclude yanked targets and releases needing absent packages. A selected
+release removes incompatible choices, including those that reject it. Two
+untouched installations are allowed to remain inconsistent. A conflicting
+installed neighbor must also move, so search its remaining domain, taking
+the narrowest forced domain first. Prune only impossible branches, including
+those where too many distinct packages need unpaid slots. A failed set of
+domains can be reused with identical live versions, required moves, paid
+choices and credit. No retry count or timeout truncates a feasibility proof.
+
+Once a root has no extension, later choices cannot make one affordable.
+Additional slots bought elsewhere consume at least as much as they save.
+Additional moves here would themselves have been part of the extension.
+Thus one final pass over unplanned anchors suffices. The plan installs
+nothing. Worst-case pricing work scales with deployments times releases
+and advisory intervals. General simultaneous feasibility is exponential
+in the number of coupled packages, even with bit masks and caching. A
+one-second bound on all adversarial constraint graphs is unverified.
+
+## Extra checks
+
+With Python 3.12, run `python -B -m unittest -v test_service test_stage3`. Tests start
+temporary instances on loopback, exercise hard-stop recovery, an independent
+restore, concurrent writes, version aliases, yanks, freezes, filtered pages
+and exposure transitions, then remove their temporary databases.
+
+To exercise a real prior export, start the accepted stage 1 container on
+localhost port 8081. Use a disposable instance. This check **resets it**,
+writes a history with both successful and refused requests, transfers it
+to stage 3, restarts and re-exports, then checks the original replies and
+the migrated live state on another clean instance.
+
+```sh
+EXPOSURE_STAGE1_PORT=8081 python -B -m unittest -v test_service.Api.test_stage1_transfer
+```
+
+To additionally generate 54,000 complete scans, 3,000 releases, 600
+advisories and 180 plans on a disposable instance, run
+
+```sh
+EXPOSURE_STRESS=1 python -B -m unittest -v test_service.Api.test_volume
+```
+
+This longer check prints client-observed plan, export and import timings.
+It checks a final risk of 4,500,000,000 before and after the transfer.
+
+For a separate burst with 300 distinct affected sets, 3,000 releases, 600
+advisories of ten ranges each and one yanked destination, run
+
+```sh
+EXPOSURE_DENSE=1 python -B -m unittest -v test_service.Api.test_dense
+```
+
+The test releases one planner and 49 queries together. It checks the
+selected release and page and summary counts, prints client timings and
+requires every request in the burst to finish in under one second. Run
+large tests individually to avoid competition for CPU and disk.
+
+
+The stage 3 checks include enumerating every remaining assignment for small
+graphs, broken requirements, shared slots, aliases, cycle reachability,
+changes during a day and historical reads after restoration. For the
+stage 2 migration, use a disposable accepted stage 2 service on port 8082.
+The test resets it and compares specific replies and the floor after two
+transfers. The separate chain check exercises 300 deployments, 3,000
+releases, 600 advisories and a 30-package dependency cycle with 29 and
+30 slots, including a burst with 49 concurrent reads.
+
+```sh
+EXPOSURE_STAGE2_PORT=8082 python -B -m unittest -v test_stage3.History.test_stage2
+EXPOSURE_CHAIN=1 python -B -m unittest -v test_stage3.History.test_chain
+```
