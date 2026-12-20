@@ -317,22 +317,18 @@ class Api(unittest.TestCase):
         self.assertEqual(len(moves), 3)
         self.assertTrue(all(m["version"] == "2" and m["ecosystem"] == "heron" for m in moves))
 
-    def test_likelihood_only_affects_the_future(self):
-        self.call("/_test/reset", setup_data(2), status=204)
-        for i, (severity, likelihood) in enumerate([(90, 0), (50, 500)]):
-            pkg = f"p{i}"
-            for v in (1, 2):
-                self.call("/releases", dict(release(v, pkg), day=0), "feed", 201)
-            ad = dict(advisory(pkg, severity, upper="2.0.0"), package=pkg, likelihood=likelihood)
-            self.call("/advisories", ad, "feed", 201)
-            self.call(f"/deployments/d{i:03}/scans", dict(day=0, packages=[release(1, pkg)]), "scanner")
-        now = self.call("/plans", dict(day=0, slots=1), status=201)["plan"]["upgrades"]
-        self.assertEqual(now[0]["package"], "p0")
-        for i in range(2):
-            self.call(f"/deployments/d{i:03}/changes", dict(day=1, windows=[1]))
-        week = self.call("/plans", dict(day=1, slots=1), status=201)["plan"]["upgrades"]
-        self.assertEqual(week[0]["package"], "p1")
-        self.assertEqual(self.call("/summary")["risk"], 700)
+    def test_newest_safe_release_and_mandatory_harmful_move(self):
+        for v in (1, 2, 3, 4):
+            self.call("/releases", dict(release(v), day=0), "feed", 201)
+        self.call("/advisories", advisory("present", 40, upper="2.0.0"), "feed", 201)
+        self.call("/advisories", advisory("new", 99, lower="4.0.0"), "feed", 201)
+        self.call("/deployments/d000/scans", dict(day=0, packages=[release(1)]), "scanner")
+        for day, v in enumerate((3, 2, 4)):
+            if day:
+                self.call("/yanks", dict(release(4 - day), day=day), "feed")
+            moves = self.call("/plans", dict(day=day, slots=5), status=201)["plan"]["upgrades"]
+            self.assertEqual([item["version"] for item in moves], [f"{v}.0.0"])
+        self.assertEqual(self.call("/exposures")["exposures"][0]["version"], "1.0.0")
 
     def test_concurrent(self):
         def duplicate(_):
@@ -349,6 +345,48 @@ class Api(unittest.TestCase):
             self.assertTrue(all(v == answers[0] for v in answers))
             plans = list(pool.map(compete, range(50)))
             self.assertEqual(sum("plan" in v for v in plans), 1)
+
+    @unittest.skipUnless(os.environ.get("EXPOSURE_DENSE"), "optional distinct-profile run")
+    def test_dense(self):
+        from threading import Barrier
+
+        self.call("/_test/reset", setup_data(300), status=204)
+        p = dict(ecosystem="heron", package="dense")
+        for i in range(3000):
+            self.call("/releases", dict(p, version=str(i), day=0), "feed", 201)
+        for i in range(600):
+            start = i % 300
+            pairs = [(start, start + 300)]
+            for k in range(9):
+                left = 600 + 260 * k + (i * 37) % 170
+                pairs.append((left, left + 90))
+            ranges = [{"introduced": str(a), "fixed": str(b)} for a, b in pairs]
+            self.call("/advisories", dict(p, advisory_id=f"a{i}", ranges=ranges, day=0,
+                                          severity=90, likelihood=500), "feed", 201)
+        for i in range(300):
+            scan = dict(day=0, packages=[dict(p, version=f"{i}.0")])
+            self.call(f"/deployments/d{i:03}/scans", scan, "scanner")
+        self.call("/yanks", dict(p, version="2999.0", day=9), "feed")
+        gate = Barrier(50)
+
+        def compete(i):
+            gate.wait(timeout=15)
+            start = time.monotonic()
+            if i == 0:
+                moves = self.call("/plans", dict(day=9, slots=1), status=201)["plan"]["upgrades"]
+                self.assertEqual(len(moves), 300)
+                self.assertEqual({m["version"] for m in moves}, {"2998"})
+            elif i % 2:
+                self.assertEqual(self.call("/summary")["open_exposures"], 90300)
+            else:
+                page = self.call("/exposures?ecosystem=heron&limit=500")
+                self.assertEqual(len(page["exposures"]), 500)
+            return time.monotonic() - start
+
+        with ThreadPoolExecutor(50) as pool:
+            elapsed = list(pool.map(compete, range(50)))
+        print("seconds", {"plan": elapsed[0], "median": sorted(elapsed)[25], "max": max(elapsed)})
+        self.assertLess(max(elapsed), 1)
 
     @unittest.skipUnless(os.environ.get("EXPOSURE_STRESS"), "optional full-volume run")
     def test_volume(self):

@@ -96,16 +96,11 @@ every closable pair, even when a replacement carries more risk.
 Estimate the wait for another patch from the next available window, with
 a floor of half the time to drain today's work at current capacity, rounded
 up. Count a shared package once in that estimate. Cap the horizon at seven
-days. Use the known flags today. For future days estimate the additional
-weight if each unflagged advisory becomes exploited, using its likelihood
-per mille once across the future portion of the horizon. This assumption
-affects planning only. It can favor a speculative threat over a larger
-confirmed cost when the likelihood is poorly calibrated or exploitation
-happens too late. Newly exposed advisories cannot become overdue within
-this horizon. A future freeze, release, capacity change or independent
-installation can also change the true value.
+days and hold the feed fixed. Newly exposed advisories cannot become
+overdue within this horizon. A future freeze, release, exploitation flag,
+capacity change or independent installation can change the true value.
 
-The planner merges disjoint ranges and uses difference arrays over sorted
+The planner merges overlapping ranges and uses difference arrays over sorted
 release profiles for the base cost and overdue corrections. Results are
 reused across matching start positions, affected sets, horizons and late
 days. For D deployments, V releases and A total advisory ranges, even
@@ -139,3 +134,15 @@ EXPOSURE_STRESS=1 python -B -m unittest -v test_service.Api.test_volume
 
 This longer check prints client-observed plan, export and import timings.
 It checks a final risk of 4,500,000,000 before and after the transfer.
+
+For a separate burst with 300 distinct affected sets, 3,000 releases, 600
+advisories of ten ranges each and one yanked destination, run
+
+```sh
+EXPOSURE_DENSE=1 python -B -m unittest -v test_service.Api.test_dense
+```
+
+The test releases one planner and 49 queries together. It checks the
+selected release and page and summary counts, prints client timings and
+requires every request in the burst to finish in under one second. Run
+large tests individually to avoid competition for CPU and disk.

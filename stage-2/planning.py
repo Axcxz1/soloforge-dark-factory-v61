@@ -1,4 +1,4 @@
-"""Score shared slots using known risk today and estimated risk of waiting."""
+"""Choose a net loss reduction for each installation, then price shared slots."""
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -30,15 +30,8 @@ class Targets:
         self.intervals = {}
         self.weights = {}
         changes = [0] * (len(self.codes) + 1)
-        potential = [0] * len(changes)
-        self.uplift = {}
         for i in catalog.by_package[pkg]:
-            self.weights[i] = weight = 1000 * catalog.weight(i)
-            ad = catalog.advisories[i]
-            # Today's flag is known. For later days, price one possible
-            # transition to 10x weight using the published per-mille prior.
-            future = 0 if ad["exploited_day"] is not None else 9 * ad["severity"] * ad["likelihood"]
-            self.uplift[i] = future
+            self.weights[i] = weight = catalog.weight(i)
             self.intervals[i] = spans = []
             for start, stop in catalog.spans[i]:
                 lo, hi = bisect_left(self.codes, start), bisect_left(self.codes, stop)
@@ -46,10 +39,7 @@ class Targets:
                     spans.append((lo, hi))
                     changes[lo] += weight
                     changes[hi] -= weight
-                    potential[lo] += future
-                    potential[hi] -= future
         self.cost = list(accumulate(changes))
-        self.potential = list(accumulate(potential))
         self.cache = {}
 
     def choices(self, current, before):
@@ -67,14 +57,11 @@ class Targets:
 
     def _choose(self, first, before, horizon, penalties):
         # No newly opened exposure can be overdue in a seven-day horizon.
-        future = horizon - 1
-        now = self.catalog.weight_sum(before) * 1000 * horizon
-        if future:
-            now += sum(self.uplift[i] for i in indices(before)) * future
+        now = self.catalog.weight_sum(before) * horizon
         extra = [0] * (len(self.masks) + 1)
         for days, mask in penalties:
             for i in indices(mask):
-                penalty = 4 * (days * self.weights[i] + min(days, future) * self.uplift[i])
+                penalty = 4 * days * self.weights[i]
                 now += penalty
                 for lo, hi in self.intervals[i]:
                     extra[lo] += penalty
@@ -84,7 +71,7 @@ class Targets:
         for j in range(first, len(self.masks)):
             correction += extra[j]
             if before & ~self.masks[j]:
-                gain = now - self.cost[j] * horizon - self.potential[j] * future - correction
+                gain = now - self.cost[j] * horizon - correction
                 if best is None or gain >= best[0]:
                     best = gain, self.spelling[j]
         return best
