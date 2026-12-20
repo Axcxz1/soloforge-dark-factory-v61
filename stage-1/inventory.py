@@ -125,13 +125,15 @@ class Deployment:
                                    for i, day in self.entries())
         return self._ordered
 
-    def overdue_mask(self, catalog, day):
-        result = 0
+    def late_days(self, catalog, day, horizon):
+        """Group exposures by how many days they are late on [day, day+horizon)."""
+        groups = [0] * (horizon + 1)
         for opened, group in self.opened.items():
             for term, mask in catalog.by_term.items():
-                if day > opened + term:
-                    result |= group & mask
-        return result
+                late = day + horizon - (opened + term + 1)
+                if late > 0:
+                    groups[min(horizon, late)] |= group & mask
+        return [(n, bits) for n, bits in enumerate(groups) if bits]
 
     def totals(self, catalog, day):
         # Cache the step function of risk against day. Only a membership

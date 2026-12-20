@@ -61,15 +61,20 @@ An exploitation flag invalidates the relevant weights immediately.
 
 For each eligible deployment and package, compare all newer release profiles
 that close something. Count retained overdue penalties and exposures opened
-by the target. Take the greatest net reduction in today's risk, preferring
-the oldest equal-cost target, then rank pairs by reduction and break ties
-by deployment and package. Retain nonpositive gains when needed to fill
-slots. The planner does not change installations. It has no future feed,
-scan or slot information.
+by the target. Rank pairs by total risk removed over the estimated wait
+for another chance to patch. Use the days to the next window, with a floor
+of half the time to drain today's candidates at today's capacity, rounded
+up. Cap the horizon at a week. Hold the known feed fixed and include the
+exact day each retained exposure becomes overdue. This heuristic can miss
+a change in future capacity or an intervening independent deployment.
+
+Prefer the oldest equal-cost target, then break ties by deployment and
+package. Retain nonpositive gains when needed to fill slots. The planner
+does not change installations.
 
 Disjoint ranges become intervals over sorted releases. A difference array
 charges each range once, with a separate correction for overdue exposures.
-The planner reuses decisions with equal version profiles and overdue sets.
+The planner reuses decisions with equal version profiles, horizons and late days.
 For D deployments, V releases and A total advisory ranges, even distinct
 profiles require at most O(D × (V + A)) work for target evaluation, plus
 index construction and sorting the eligible pairs.
