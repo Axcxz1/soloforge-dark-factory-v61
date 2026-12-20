@@ -3,6 +3,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from fractions import Fraction
+from heapq import heappop, heappush
 from itertools import accumulate
 
 from constraints import Options, Universe, span
@@ -145,43 +146,85 @@ def offers(active, slots):
             else:
                 continue
             if moves:
-                relief = sum(state.gain(i) for i in indices(moves))
-                benefit = relief * state.dep.record["criticality"]
                 owner = name if col.pkg[0] == "plain" else ""
-                groups[moves, owner].append((benefit, name))
+                groups[moves, owner].append(name)
+    return groups
 
-    ranked = []
-    for (moves, _), members in groups.items():
-        # Charge the whole bundle, including any risk on its prerequisites.
+
+def allocate(world, active, slots):
+    """Reprice bundles when another choice changes their cost or members."""
+    groups = offers(active, slots)
+    local = defaultdict(list)
+    shared = defaultdict(list)
+    heap = []
+    generation = {}
+    paid = 0
+    left = slots
+
+    def refresh(key):
+        moves, owner = key
+        credit = active[owner].chosen if owner else paid
+        cost = (moves & ~credit).bit_count()
+        if not cost or cost > left:
+            generation.pop(key, None)
+            return
+        members = []
+        for name in groups[key]:
+            state = active[name]
+            extra = moves & ~state.chosen
+            if not extra or extra & ~state.pool:
+                continue
+            # Prior paid targets on this installation earn no second gain.
+            gain = sum(state.gain(i) for i in indices(extra))
+            members.append((gain * state.dep.record["criticality"], name))
+        if not members:
+            generation.pop(key, None)
+            return
         members = [m for m in members if m[0] > 0] or [max(members)]
-        score = Fraction(sum(gain for gain, _ in members), moves.bit_count())
-        ranked.append((-score, sorted(name for _, name in members), moves))
-    return sorted(ranked)
+        score = Fraction(sum(gain for gain, _ in members), cost)
+        revision = generation[key] = generation.get(key, 0) + 1
+        heappush(heap, (-score, sorted(name for _, name in members), key, revision, cost))
+
+    for key, names in groups.items():
+        moves, owner = key
+        for name in names:
+            local[name].append(key)
+        if not owner:
+            for i in indices(moves):
+                shared[i].append(key)
+        refresh(key)
+
+    while left and heap:
+        _, names, key, revision, cost = heappop(heap)
+        if generation.get(key) != revision:
+            continue
+        del generation[key]
+        if cost > left:
+            continue
+        moves, _ = key
+        affected = set()
+        for name in names:
+            state = active[name]
+            old = state.pool
+            state.accept(moves & ~state.chosen)
+            removed = old ^ state.pool
+            affected.update(k for k in local[name] if k[0] & removed)
+        for i in indices(moves & world.shared & ~paid):
+            affected.update(shared[i])
+        paid |= moves & world.shared
+        left -= cost
+        if left:
+            for other in affected:
+                if other in generation:
+                    refresh(other)
+    return paid, left
 
 
 def plan(fleet, day, slots):
     if not slots:
         return []
     world, active = markets(fleet, day, slots)
-    paid = 0
-    left = slots
-    for _, names, moves in offers(active, slots):
-        if not left:
-            break
-        cost = (moves & ~paid).bit_count()
-        if cost > left:
-            continue
-        used = False
-        for name in names:
-            state = active[name]
-            # Overlapping proposals may now need a different completion.
-            # Defer those to the search with the actual pinned destinations.
-            if moves & state.pool == moves:
-                state.accept(moves)
-                used = True
-        if used:
-            left -= cost
-            paid |= moves & world.shared
+    paid, left = allocate(world, active, slots)
 
     # Rule 4. Test every remaining anchor while there is room. If an
     # extension were possible later, its union with all intervening moves

@@ -115,9 +115,10 @@ charging retained overdue penalties as well as risk introduced by any
 target. Prefer newer versions on equal relief. This can prevent a repeated
 patch but leaves fewer options later. Group identical non-plain bundles
 across deployments. Rank total relief divided by distinct slots. A plain
-upgrade always takes its own slot. Recheck against selected moves, complete
-any remaining mandatory work and use already paid slots for additional
-beneficial moves. A legal plan can still introduce risk when no better
+upgrade always takes its own slot. Reprice affected offers as slots are
+bought or incompatible destinations removed. Give overlapping support
+moves credit only once on a deployment. Complete any remaining mandatory
+work and use already paid slots for additional beneficial moves. A legal plan can still introduce risk when no better
 closing move fits. This greedy ranking does not optimize over all possible
 combinations of intersecting bundles.
 
