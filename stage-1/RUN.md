@@ -68,8 +68,9 @@ up. Cap the horizon at a week. Hold the known feed fixed and include the
 exact day each retained exposure becomes overdue. This heuristic can miss
 a change in future capacity or an intervening independent deployment.
 
-Prefer the oldest equal-cost target, then break ties by deployment and
-package. Retain nonpositive gains when needed to fill slots. The planner
+Prefer the newest equal-cost target. This can avoid a second patch for
+a later advisory covering older releases, at the cost of fewer remaining
+upgrade options. Break ties between pairs by deployment and package. Retain nonpositive gains when needed to fill slots. The planner
 does not change installations.
 
 Disjoint ranges become intervals over sorted releases. A difference array

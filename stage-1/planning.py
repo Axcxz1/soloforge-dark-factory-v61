@@ -19,6 +19,8 @@ class Targets:
             if not self.masks or mask != self.masks[-1]:
                 self.masks.append(mask)
                 self.versions.append(v)
+            else:
+                self.versions[-1] = v  # Equally affected, take the newest.
             self.rank[v] = len(self.masks) - 1
 
         # Difference arrays charge overlapping advisories independently.
@@ -71,10 +73,8 @@ class Targets:
             correction += extra[j]
             if before & ~self.masks[j]:
                 gain = now - self.cost[j] * horizon - correction
-                if best is None or gain > best[0]:
+                if best is None or gain >= best[0]:
                     best = gain, self.versions[j]
-                    if gain == now:
-                        break
         return best
 
 
