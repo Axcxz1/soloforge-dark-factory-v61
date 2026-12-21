@@ -1,0 +1,132 @@
+{
+  "factory_revision": "d8c2cb97d88493ec00338d69b3e685fb72e0ce78",
+  "archive_sha256": "5871f07f57c79952ddbfe5a9db8bc994c5a1d5a7109019cd54c0615022d4d122",
+  "full_files": {
+    "factory/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "factory/desktop_behavior.py": "ae59668822c72c269b14845f58b9dde635b3aae6b76851dbe2f7b4a153683b35",
+    "factory/desktop_retest.py": "1acacd774c0b718aafb890c43a40dd0c3be3c8d39d03bb1a4e3fc87e12d8f768",
+    "factory/desktop_turn.py": "2a1ca76b7cd5f43b69ac747a927f7b16bdb1a5de36442faf56644de41046bd94",
+    "factory/desktop_meter.py": "535e1b85b9f5e4a95d6e80f7da144b124dbdfb70875b8d50764a2205ce2d55c4",
+    "catalogue.json": "ebc6164ad501f5bbc7c2ee3120491dd658a462bf21f22fe693614e886b49b112"
+  },
+  "excerpts": [
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "ROLES",
+      "first": 28,
+      "last": 28,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "f243c3c8a5d35c253c9ef3f134906d03e8f2585b7f1a8fac96cd52bc30fecf7c"
+    },
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "require",
+      "first": 42,
+      "last": 44,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "ea5711a8f6261711a6290948ca9229caee9071c1d12c91e772223472651e8768"
+    },
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "utc",
+      "first": 47,
+      "last": 48,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "b2d75e5b9267c8227dc5d8746f82fcdaa9e109cdfada5c99fd7bf582031934c7"
+    },
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "digest",
+      "first": 55,
+      "last": 56,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "e3449e1f327c70dde9799bffcb39b5a275de7bc7cf9c2878fd8a057357a8b6f6"
+    },
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "read",
+      "first": 59,
+      "last": 60,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "89ef5d684988aa4baed298f60973c2b4386ebb1ab0242710d51bf335f8e17f88"
+    },
+    {
+      "path": "factory/practice_core.py",
+      "original": "factory/practice_core.py",
+      "name": "put",
+      "first": 63,
+      "last": 80,
+      "source_sha256": "7b3c1352f6613ba785c84d61a56b8c88775cfa93a525931ded687bdf74f2035f",
+      "excerpt_sha256": "930541c7721c1490981c2a2b4077a2a9017da6a749e6f5228862d12a2dafa6f3"
+    },
+    {
+      "path": "factory/exposure/vote_budget.py",
+      "original": "factory/exposure/vote_budget.py",
+      "name": "STAGE",
+      "first": 8,
+      "last": 8,
+      "source_sha256": "29b2a7aef776762b8517b0dddcb8316d4701742bc10a8f913903305d2aafadd2",
+      "excerpt_sha256": "416c32f2f6f79fb8882123134e26e6e2143025321ca5f1fb2fbeb2f04a5a910e"
+    },
+    {
+      "path": "factory/exposure/vote_budget.py",
+      "original": "factory/exposure/vote_budget.py",
+      "name": "RESERVE",
+      "first": 9,
+      "last": 9,
+      "source_sha256": "29b2a7aef776762b8517b0dddcb8316d4701742bc10a8f913903305d2aafadd2",
+      "excerpt_sha256": "c347679fb4d49cbd88ae7fb8532c1956bd0fc6ea032aa3aba31c194c6dd78610"
+    },
+    {
+      "path": "factory/analysis.py",
+      "original": "factory/seat_usage.py",
+      "name": "count_tokens",
+      "first": 51,
+      "last": 62,
+      "source_sha256": "3ca4fd1ab6d3253fc8aa85afa5b67b6bc71f817419b9cc2ef44d941a4933a1d5",
+      "excerpt_sha256": "c5d0bef21ee51af3d34d6aa4a4474e372cd07c5c43da5e2270a7da27eb20e222"
+    },
+    {
+      "path": "factory/analysis.py",
+      "original": "factory/desktop_acceptance.py",
+      "name": "fingerprint",
+      "first": 10,
+      "last": 12,
+      "source_sha256": "c2df95c4b754775805dabe1a32e52c2a9b7930ebd579c8815d7d67444d1b7be9",
+      "excerpt_sha256": "1ba270bbf1403f50278c8b874de176ed9ef22f482958296630b07cf46d1fb197"
+    },
+    {
+      "path": "factory/analysis.py",
+      "original": "factory/builder_bench.py",
+      "name": "sensitivity",
+      "first": 128,
+      "last": 134,
+      "source_sha256": "6f22cd96260a764f2e27890d615675373fc2bcf1d2285560c2646d53e9c14b4a",
+      "excerpt_sha256": "073bd0febaa0972865f4aa49eea84454456532c2b275279a272b1f28327a917d"
+    },
+    {
+      "path": "factory/analysis.py",
+      "original": "factory/builder_bench.py",
+      "name": "comparison",
+      "first": 137,
+      "last": 163,
+      "source_sha256": "6f22cd96260a764f2e27890d615675373fc2bcf1d2285560c2646d53e9c14b4a",
+      "excerpt_sha256": "e1c9e47aaa9adeec251f874481d27e6c61572e66e5812820726985a345275cf9"
+    },
+    {
+      "path": "factory/witness.py",
+      "original": "factory/rebuild_v3.py",
+      "name": "synthetic exercise body",
+      "first": 62,
+      "last": 112,
+      "source_sha256": "80137e2ab34362cf8e177888057fe6a85b8f9bbcd5cce686db78755625b16ca4",
+      "excerpt_sha256": "bd74074af6dabf5089218efb34f83ec5dae800f521cbff54113d3363485001b2"
+    }
+  ],
+  "note": "Full files match the private review archive. Line ranges below identify exact source text within new support modules. No host state or complete runner is included."
+}

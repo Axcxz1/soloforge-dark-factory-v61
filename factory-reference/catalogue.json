@@ -1,0 +1,504 @@
+{
+  "planner": [
+    {
+      "name": "sf_list",
+      "description": "List the active stage's text files with SHA-256 and byte sizes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_read",
+      "description": "Read up to 16000 characters from a listed stage file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name_of_file": {
+            "type": "string",
+            "description": "Exact case-sensitive base name inside the active stage."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Character offset, initially 0."
+          }
+        },
+        "required": [
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_status",
+      "description": "Read current stage, HEAD, working changes, measured budget, and check summaries. No later requirements.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_spec",
+      "description": "Read the complete official specification of the current stage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_previous",
+      "description": "Read an earlier completed file or use an empty name for its inventory.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "name_of_file": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stage",
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_assignment",
+      "description": "Read the exact task without its transport address and one complete specification. Only the current or an already completed stage may be requested. Sends nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_accept",
+      "description": "After receiving independent approval in BAND and checking evidence, accept that exact commit and open the next stage if any.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          }
+        },
+        "required": [
+          "stage",
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "builder": [
+    {
+      "name": "sf_list",
+      "description": "List the active stage's text files with SHA-256 and byte sizes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_read",
+      "description": "Read up to 16000 characters from a listed stage file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name_of_file": {
+            "type": "string",
+            "description": "Exact case-sensitive base name inside the active stage."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Character offset, initially 0."
+          }
+        },
+        "required": [
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_write",
+      "description": "Create or replace one complete UTF-8 text file in the active stage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name_of_file": {
+            "type": "string",
+            "description": "Exact case-sensitive base name inside the active stage."
+          },
+          "expected": {
+            "type": "string",
+            "description": "new or current SHA-256"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_of_file",
+          "expected",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_status",
+      "description": "Read current stage, HEAD, working changes, measured budget, and check summaries. No later requirements.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_spec",
+      "description": "Read the complete official specification of the current stage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_previous",
+      "description": "Read an earlier completed file or use an empty name for its inventory.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "name_of_file": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stage",
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_inherit",
+      "description": "Copy previous stage contents into this empty current stage for modifications.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_commit",
+      "description": "Commit only current stage after writing source and RUN.md. The offline Dockerfile is provisioned for you.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_check",
+      "description": "Run the organizer cumulative suite once on a fresh clean clone in Docker isolated mode. Keep all attempts. On a paired Builder pass, development compares the same inputs across versions. Read sf_status.development_deltas. Never substitute this for review. This can take several minutes. If the tool yields a running cell, wait on that same cell with yield_time_ms=120000 (or the longest supported wait). Repeat only the wait until it finishes. Never resubmit an in-flight job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "checker": [
+    {
+      "name": "sf_list",
+      "description": "List the active stage's text files with SHA-256 and byte sizes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_read",
+      "description": "Read up to 16000 characters from a listed stage file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name_of_file": {
+            "type": "string",
+            "description": "Exact case-sensitive base name inside the active stage."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Character offset, initially 0."
+          }
+        },
+        "required": [
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_status",
+      "description": "Read current stage, HEAD, working changes, measured budget, and check summaries. No later requirements.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_spec",
+      "description": "Read the complete official specification of the current stage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_previous",
+      "description": "Read an earlier completed file or use an empty name for its inventory.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "name_of_file": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stage",
+          "name_of_file",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_check",
+      "description": "Run the organizer cumulative suite once on a fresh clean clone in Docker isolated mode. Keep all attempts. On a paired Builder pass, development compares the same inputs across versions. Read sf_status.development_deltas. Never substitute this for review. This can take several minutes. If the tool yields a running cell, wait on that same cell with yield_time_ms=120000 (or the longest supported wait). Repeat only the wait until it finishes. Never resubmit an in-flight job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_probe",
+      "description": "Run your own ordered JSON scenario in fresh isolated instances. steps is a JSON array encoded as a string, 1-128 objects, at most 36000 UTF-8 bytes. Each needs on (a or b for two current instances, prior for preceding stage if any), method (GET or POST etc), path (local), expect (one integer HTTP status). Optional headers object, body (JSON value) OR body_from (1-based earlier step, reuse its response bytes), same_as (require same status and JSON response as earlier step number), limit_ms (default 1000, max 10000, sum up to 135000). Reference at most 32 distinct earlier responses. Use fictional data only. assert_json is an optional array of {at: [key or zero-based index, ...], equals: scalar}. Exact type and value required. Stops at first mismatch. Returns only comparisons, timings and statuses. This can take several minutes. If the tool yields a running cell, wait on that same cell with yield_time_ms=120000 (or the longest supported wait). Repeat only the wait until it finishes. Never resubmit an in-flight job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          },
+          "steps": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_retest",
+      "description": "On a new commit run the exact original failing scenario from this room by receipt. See sf_status for pending_retests. No steps or new expectations required. This can take several minutes. If the tool yields a running cell, wait on that same cell with yield_time_ms=120000 (or the longest supported wait). Repeat only the wait until it finishes. Never resubmit an in-flight job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          },
+          "receipt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "receipt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_correct_test",
+      "description": "Record a genuine error in your own test before any product edit. Supply the failed receipt, later successful replacement with the same operations on this same commit, and specific reason (20-600 characters). Never dismiss a missed refusal or timeout.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          },
+          "receipt": {
+            "type": "string"
+          },
+          "replacement": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "receipt",
+          "replacement",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_sample",
+      "description": "Run the current official public simulator and audit against this exact revision, when available. Supply a seed and length of 90 or 180. Results are raw, not a score. On the four-room chain use the next pending_samples entry from sf_status.evidence in order on the tested revision. Keep all attempts. No later inputs. This can take several minutes. If the tool yields a running cell, wait on that same cell with yield_time_ms=120000 (or the longest supported wait). Repeat only the wait until it finishes. Never resubmit an in-flight job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "length": {
+            "type": "integer",
+            "enum": [
+              90,
+              180
+            ]
+          }
+        },
+        "required": [
+          "revision",
+          "seed",
+          "length"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sf_verify",
+      "description": "Record your independent approval AFTER evidence and successful checks on this exact revision. For a defect, send a rejection instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "revision": {
+            "type": "string",
+            "description": "Full immutable commit id, 40 lowercase hex digits"
+          },
+          "basis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "revision",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

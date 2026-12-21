@@ -1,0 +1,15 @@
+{
+  "workspace": "F:\\SoloForgeV61",
+  "sessions": 12,
+  "models": {
+    "gpt-6.3-astra": {
+      "input": 1360965,
+      "cache_write": 0,
+      "cache_read": 46466790,
+      "output": 255663,
+      "first": "2026-12-20T21:56:27.797Z",
+      "last": "2026-12-21T00:48:41.452Z",
+      "sessions": 12
+    }
+  }
+}

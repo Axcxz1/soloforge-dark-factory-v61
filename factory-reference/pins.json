@@ -1,0 +1,39 @@
+{
+  "product_commit": "302ec8ea29d967865b4f7b4e5b885461602dae82",
+  "stage_trees": {
+    "stage-1": "adfe6a638eb7578c96f72778d3d9efa314a2d1c4",
+    "stage-2": "f7463a385088a48618052f65023666b77dd5382e",
+    "stage-3": "d157a47e75ea4bfba776a96a2cd9c078c890eb3d",
+    "stage-4": "326f75862640c8edef024616f22ac031fcf3265f"
+  },
+  "rooms": {
+    "room-1.json": {
+      "sha256": "bf211d05ee4228c51567977fb0a6142f8ae3d4ea44622e95aaa91981de4db3cf",
+      "size": 732685,
+      "events": 243
+    },
+    "room-2.json": {
+      "sha256": "4eb665ee38731da11c1d8b2ef9047dbd74b473391327edc48535d82398a39c7d",
+      "size": 1092590,
+      "events": 345
+    },
+    "room-3.json": {
+      "sha256": "fc1dd200bac4f0fe353a524d8d0ced46fe4760619a298716e905650631d3f12b",
+      "size": 1768644,
+      "events": 504
+    },
+    "room-4.json": {
+      "sha256": "821e6b6c32120f28e1f0f983beda9c65074e5a49f0b7ab4a29352e1922776101",
+      "size": 2800460,
+      "events": 775
+    }
+  },
+  "single_files": {
+    "mandates/sfbuilder.md": "8de25fac40e17cecf15263ca9d5ee3713648a36169c5808afb6c65f8e3396f78",
+    "mandates/sfchecker.md": "5316b067514f1aff58939a046b38881da0119e9e33270a20e6c873be8c6f0c42",
+    "mandates/sfplanner.md": "30af4b967a3d22477c8277b5958ee6118578cc556f23e7e80614c191fc54388e",
+    "usage.json": "30a3b2919e4f2e69888547c2476dc81d71ce392206e53b09a41c3ea7e85e3141"
+  },
+  "total": 48083418,
+  "sessions": 12
+}
