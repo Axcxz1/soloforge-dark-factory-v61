@@ -106,6 +106,32 @@ class Universe:
             todo &= ~columns
         return parts
 
+    def pivot(self, domain, forced):
+        """Prefer small supported domains with many constrained neighbors."""
+        choices = []
+        targets = 0
+        for j in indices(forced):
+            options = domain & self.owner[j].mask
+            if options.bit_count() <= 1:
+                return options
+            choices.append(options)
+            targets |= options
+
+        # Count packages, so a long release history does not by itself
+        # make a neighbor important. Compare width/(degree + 1) exactly.
+        best = 0
+        width, weight = len(self.owner) + 1, 1
+        for options in choices:
+            adjacent = self.neighbors(options) & targets
+            degree = 0
+            while adjacent:
+                adjacent &= ~self.owner[adjacent.bit_length() - 1].mask
+                degree += 1
+            n = options.bit_count()
+            if n * weight < width * (degree + 1):
+                best, width, weight = options, n, degree + 1
+        return best
+
     def combine(self, parts, paid, credit, search):
         """Combine independent assignments without enumerating their product.
 
@@ -336,17 +362,23 @@ class Options:
                 return (extra + int(not (1 << i) & paid), -self.gain(i), -i)
 
             if width > 1:
-                supported = world.supported(domain, live, forced, paid, credit)
-                branch &= supported
-                # Split only before a real branch. A deterministic move
-                # may itself disconnect the remaining constraint graph.
-                if branch.bit_count() > 1 and forced.bit_count() > 1:
-                    parts = world.components(supported, live, forced)
+                # Preserve every deduction in the descendants. Choose a
+                # branch only after pruning, keeping the initial anchor's
+                # price order when it is the only explicit obligation.
+                domain = world.supported(domain, live, forced, paid, credit)
+                branch &= domain
+                if branch and forced.bit_count() > 1:
+                    parts = world.components(domain, live, forced)
                     if len(parts) > 1:
                         result = world.combine(parts, paid, credit, search)
                         if result is not None:
                             return result
-                        branch = 0  # No joint solution fits this budget.
+                        branch = 0
+                    else:
+                        # Even one component can exclude untouched helpers.
+                        # Drop them so irrelevant choices share a cache key.
+                        domain, live, forced = parts[0]
+                        branch = world.pivot(domain, forced)
                 order = sorted(indices(branch), key=priority)
             else:
                 order = indices(branch)

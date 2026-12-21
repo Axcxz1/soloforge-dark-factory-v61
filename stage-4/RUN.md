@@ -180,7 +180,12 @@ Exclude yanked targets and releases needing absent packages. A selected
 release removes incompatible choices, including those that reject it. Two
 untouched installations are allowed to remain inconsistent. A conflicting
 installed neighbor must also move, so search its remaining domain, taking
-the narrowest forced domain first.
+a forced package with a single remaining version first. Otherwise
+propagate support pruning into the remaining search. Inside a connected
+group, minimize the number of supported choices divided by one plus the
+number of other forced packages those choices constrain. This favors
+resolving a bottleneck before exploring many loosely constrained clients.
+The ratio changes branch order only.
 
 Before branching, intersect the conflict masks of each forced package's
 remaining versions. Every version they all reject is unavailable. A
@@ -298,4 +303,7 @@ The HTTP cases time an impossible three-package cycle and a one-range
 change that makes it feasible. They vary names and release order, include
 unused helper versions connecting the groups, and reach 30 installed
 packages. A separate check enumerates feasible combinations when groups
-compete for slots or some destinations are already paid for.
+compete for slots or some destinations are already paid for. The connected
+cycle test uses 107 releases, three different installed SDK versions and
+thirteen clients constraining the same SDK. It checks an impossible plan
+and a feasible one-range change under the one-second request limit.

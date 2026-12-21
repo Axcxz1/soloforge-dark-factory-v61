@@ -113,6 +113,54 @@ class IndependentGroups(unittest.TestCase):
                 with self.subTest(params=params, feasible=feasible):
                     self.check_graph(*params, feasible)
 
+    def test_connected_cycle(self):
+        """All clients constrain the same package on one of their branches."""
+        for feasible in (False, True):
+            with self.subTest(feasible=feasible):
+                config = common.setup_data(3)
+                config["teams"] = [dict(team_id="T", token="one")]
+                names = ("D", "D1", "D2")
+                for dep, name in zip(config["deployments"], names):
+                    dep.update(team_id="T", deployment_id=name, criticality=3)
+                self.call("/_test/reset", config, status=204)
+
+                scan = []
+                count = 0
+                triangle = ("sdk", "runtime", "web")
+                for p, v, reqs in releases(13, triangle, feasible, "optional"):
+                    if p.startswith("c") and p != "core" and v == 2:
+                        reqs = reqs + [need("sdk", hi=version(4))]
+                    versions = ("1.0.0", "1.1.0", "1.2.0") if p == "sdk" and v == 1 else (version(v),)
+                    for spelling in versions:
+                        body = dict(package=p, version=spelling, day=0)
+                        if reqs:
+                            body["requires"] = reqs
+                        self.call("/releases", body, "feed", 201)
+                        count += 1
+                    if v == 1:
+                        scan.append(common.release(v, p))
+                self.assertEqual((count, len(scan)), (107, 30))
+                for i, name in enumerate(names):
+                    items = [dict(p, version=f"1.{i}.0") if p["package"] == "sdk" else p for p in scan]
+                    self.call(f"/deployments/{name}/scans", dict(day=0, packages=items), "scanner")
+                ad = dict(common.advisory("A", 100, upper=version(2)), package="core", likelihood=100)
+                self.call("/advisories", ad, "feed", 201)
+                self.assertEqual(self.call("/summary")["risk"], 900)
+                start = monotonic()
+                moves = self.call("/plans", dict(day=0, slots=90), status=201)["plan"]["upgrades"]
+                elapsed = monotonic() - start
+                print(dict(connected=True, feasible=feasible, seconds=elapsed))
+                self.assertLess(elapsed, 1)
+                self.assertEqual(self.call("/summary")["risk"], 900)
+                self.assertEqual(len(moves), 51 if feasible else 0)
+                if feasible:
+                    for name in names:
+                        end = {m["package"]: m["version"] for m in moves if m["deployment_id"] == name}
+                        self.assertEqual(end["core"], version(2))
+                        self.assertTrue(all(end[p] == version(4) for p in triangle))
+                        for i in range(13):
+                            self.assertIn(end[f"c{i}"], (version(3), version(4)))
+
 
 class SharedBudget(unittest.TestCase):
     def test_competing_independent_supports(self):
