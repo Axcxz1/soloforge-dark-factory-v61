@@ -190,10 +190,24 @@ package without an already paid destination must spend a slot. If these
 use up the budget, other upgrades must be free. When multiple alternatives
 force different packages, count the cheapest additional support cost using
 only disjoint sets of unpaid packages. This avoids charging a common
-prerequisite more than once. The bounds remove impossible branches and
-leave the order of feasible proposals intact. A failed set of
-domains can be reused with identical live versions, required moves, paid
-choices and credit. No retry count or timeout truncates a feasibility proof.
+prerequisite more than once.
+
+Before branching on multiple forced packages, follow all remaining choices
+that could force a change to a neighbor's installed release. Everything
+outside that set can stay unchanged. Among the remaining packages, join
+any two that could conflict, including via optional helpers. Solve each
+connected component separately, starting with those with the most forced
+moves. This avoids repeating an unrelated contradiction for every possible
+combination of client releases.
+
+Within one deployment, different packages have distinct slot identities.
+Reserve a lower bound on every other component's unpaid slots. If the
+preferred solutions collectively exceed the budget, search for cheaper
+solutions one component at a time. Each successful reduction saves at
+least one slot. Failure to save another proves that component's minimum.
+A failed set of domains can be reused with identical live versions,
+required moves, paid choices and credit. No retry count or timeout
+truncates a feasibility proof.
 
 Once a root has no extension, later choices cannot make one affordable.
 Additional slots bought elsewhere consume at least as much as they save.
@@ -206,7 +220,7 @@ one-second bound on all adversarial constraint graphs is unverified.
 
 ## Extra checks
 
-With Python 3.12, run `python -B -m unittest -v test_service test_stage3 test_budget test_stage4`. Tests start
+With Python 3.12, run `python -B -m unittest -v test_service test_stage3 test_budget test_stage4 test_components`. Tests start
 temporary instances on loopback, exercise hard-stop recovery, an independent
 restore, concurrent writes, version aliases, yanks, freezes, filtered pages
 and exposure transitions, then remove their temporary databases.
@@ -278,3 +292,10 @@ releases and 600 advisories. Run these separately.
 EXPOSURE_STAGE3_PORT=8083 python -B -m unittest -v test_stage4.Revisions.test_migration
 EXPOSURE_RETRO=1 python -B -m unittest -v test_stage4.TimelineCases.test_full_history
 ```
+
+For independent dependency groups run `python -B -m unittest -v test_components`.
+The HTTP cases time an impossible three-package cycle and a one-range
+change that makes it feasible. They vary names and release order, include
+unused helper versions connecting the groups, and reach 30 installed
+packages. A separate check enumerates feasible combinations when groups
+compete for slots or some destinations are already paid for.

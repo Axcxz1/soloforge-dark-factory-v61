@@ -20,6 +20,7 @@ class Universe:
         self.absent = {}
         self.impossible = set()
         self.common = {}
+        self.links = {}
         self.shared = 0
         for col in columns.values():
             self.owner.extend([col] * len(col.codes))
@@ -62,8 +63,90 @@ class Universe:
             self.common[options] = blocked
         return blocked
 
+    def neighbors(self, choices):
+        """Values rejected by ANY candidate, for finding possible interactions."""
+        if choices in self.links:
+            return self.links[choices]
+        adjacent = 0
+        for i in indices(choices):
+            adjacent |= self.conflict[i]
+        if len(self.links) < 8192:
+            self.links[choices] = adjacent
+        return adjacent
+
+    def components(self, domain, live, forced):
+        """Partition remaining packages by conflicts between possible values.
+
+        Follow every candidate that could force a change to an installed
+        neighbor. Outside this closure, all packages can stay as they are.
+        No reachable destination conflicts with an outside current version.
+        """
+        reachable = 0
+        frontier = forced
+        while frontier:
+            col = self.owner[frontier.bit_length() - 1]
+            reachable |= col.mask
+            frontier |= self.neighbors(domain & col.mask) & live
+            frontier &= ~reachable
+
+        # Keep all possible destinations and every optional current value.
+        # Expand through complete columns, even if only one value conflicts.
+        possible = (domain | (live & ~forced)) & reachable
+        todo = forced
+        parts = []
+        while todo:
+            frontier = todo & -todo
+            columns = 0
+            while frontier:
+                col = self.owner[frontier.bit_length() - 1]
+                columns |= col.mask
+                frontier |= self.neighbors(possible & col.mask) & possible
+                frontier &= ~columns
+            parts.append((domain & columns, live & columns, forced & columns))
+            todo &= ~columns
+        return parts
+
+    def combine(self, parts, paid, credit, search):
+        """Combine independent assignments without enumerating their product.
+
+        Slots already paid for are fixed. Within a deployment, two different
+        packages never share a new slot, so the remaining costs add exactly.
+        """
+        parts.sort(key=lambda p: p[2].bit_count(), reverse=True)
+        floors = [sum(not (domain & self.owner[j].mask & paid) for j in indices(forced))
+                  for domain, _, forced in parts]
+        slack = credit - sum(floors)
+        if slack < 0:
+            return None
+
+        # First try each preferred solution, reserving every other minimum.
+        moves = 0
+        for (domain, live, forced), floor in zip(parts, floors):
+            cap = min(live.bit_count(), floor + slack)
+            piece = search(domain, live, forced, cap)
+            if piece is None:
+                return None
+            moves |= piece
+
+        # If multiple parts claimed the same slack, reduce one part at a
+        # time. Each successful reduction saves at least one slot. Failure
+        # at cost - 1 proves this component has reached its minimum cost.
+        if (moves & ~paid).bit_count() <= credit:
+            return moves
+        for (domain, live, forced), floor in zip(parts, floors):
+            cost = (moves & domain & ~paid).bit_count()
+            while cost > floor:
+                piece = search(domain, live, forced, cost - 1)
+                if piece is None:
+                    break
+                moves = (moves & ~domain) | piece
+                if (moves & ~paid).bit_count() <= credit:
+                    return moves
+                cost = (piece & ~paid).bit_count()
+        return None
+
     def supported(self, domain, live, required, paid, credit):
-        """Necessary conditions only. Keep original branch order in search."""
+        """Eliminate values lacking support and apply necessary cost bounds."""
         while True:
             forbidden = fixed = charge = cost = 0
             for j in indices(required):
@@ -253,9 +336,17 @@ class Options:
                 return (extra + int(not (1 << i) & paid), -self.gain(i), -i)
 
             if width > 1:
-                # Prune using implied moves as well as explicit ones. Keep
-                # preference and search order unchanged for surviving choices.
-                branch &= world.supported(domain, live, forced, paid, credit)
+                supported = world.supported(domain, live, forced, paid, credit)
+                branch &= supported
+                # Split only before a real branch. A deterministic move
+                # may itself disconnect the remaining constraint graph.
+                if branch.bit_count() > 1 and forced.bit_count() > 1:
+                    parts = world.components(supported, live, forced)
+                    if len(parts) > 1:
+                        result = world.combine(parts, paid, credit, search)
+                        if result is not None:
+                            return result
+                        branch = 0  # No joint solution fits this budget.
                 order = sorted(indices(branch), key=priority)
             else:
                 order = indices(branch)
