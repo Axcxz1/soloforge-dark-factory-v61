@@ -129,6 +129,24 @@ class Revisions(unittest.TestCase):
         self.assertEqual(self.call("/summary?as_of=3&known=15")["risk"], 325)
         self.assertEqual(self.call("/summary?as_of=16")["risk"], 0)
 
+    def test_other_deployments(self):
+        config = common.setup_data(4)
+        for dep in config["deployments"][2:]:
+            dep["team_id"] = "s"
+        config["deployments"][3]["criticality"] = 4
+        self.call("/_test/reset", config, status=204)
+        for v in (1, 2):
+            self.call("/releases", dict(common.release(v), day=0), "feed", 201)
+        self.call("/advisories", common.advisory("a", 90, upper="2.0.0"), "feed", 201)
+        for i in (0, 2):
+            self.scan(0, [common.release(1)], i)
+        self.assertEqual(len(self.moves(0, 2)), 2)
+        self.scan(0, [common.release(2)], 2)
+        for i in (1, 3):
+            self.scan(1, [common.release(1)], i)
+        self.transfer()
+        self.assertEqual(self.moves(1, 1)[0]["deployment_id"], "d003")
+
     def test_unconfirmed_competition(self):
         for p, severity in (("a", 90), ("b", 75)):
             for v in (1, 2):

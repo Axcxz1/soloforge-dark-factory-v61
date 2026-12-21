@@ -212,6 +212,8 @@ class Deployment:
         self.record = dict(config, packages=[], last_scan_day=None)
         self.runs = {}
         self.attempts = {}
+        self.pending = {}
+        self.proposed = self.confirmed = 0
         self.spelling = {}
         self.roots = None
         self.timeline = Timeline()
@@ -288,6 +290,22 @@ class Deployment:
             self.timeline.edit(day, day).observe(mask)
             self.replace_mask(day, mask)
 
+    def propose(self, day, pkg, version):
+        self.proposed += 1
+        self.attempts[pkg] = self.attempts.get(pkg, 0) + 1
+        self.pending[pkg] = (day, version)
+
+    def observe_results(self, day, runs):
+        # Count at most one confirmation per installation change. An
+        # unobserved retry supersedes the previous destination.
+        for pkg in list(self.pending):
+            if runs.get(pkg) == self.runs[pkg]:
+                continue
+            issued, version = self.pending.pop(pkg)
+            del self.attempts[pkg]
+            if day >= issued and runs.get(pkg) == code(pkg[0], version):
+                self.confirmed += 1
+
     def scan(self, catalog, record, day=None, known=None, reported=None):
         day = record["last_scan_day"] if day is None else day
         known = day if known is None else known
@@ -308,9 +326,8 @@ class Deployment:
             self._ordered.clear()
             self.profile = None
         if day == record["last_scan_day"]:
-            if self.attempts:
-                self.attempts = {p: n for p, n in self.attempts.items()
-                                 if runs.get(p) == self.runs[p]}
+            if self.pending:
+                self.observe_results(day, runs)
             self.spelling, self.runs = names, runs
             self.roots = None
 

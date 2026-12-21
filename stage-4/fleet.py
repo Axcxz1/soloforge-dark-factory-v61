@@ -301,4 +301,4 @@ class Fleet:
             for move in result["plan"]["upgrades"]:
                 dep = self.deployments[move["deployment_id"]]
                 pkg = move.get("ecosystem", "plain"), move["package"]
-                dep.attempts[pkg] = dep.attempts.get(pkg, 0) + 1
+                dep.propose(day, pkg, move["version"])

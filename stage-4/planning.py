@@ -103,6 +103,14 @@ def markets(fleet, day, slots):
         col = columns[pkg] = Targets(fleet.catalog, pkg, offset)
         offset = col.end
     world = Universe(fleet.catalog, columns)
+    # Learn only from the team's other deployments. Evidence for this
+    # installation is already accounted for in its unresolved attempts.
+    teams = defaultdict(lambda: [1, 2])
+    for dep in fleet.deployments.values():
+        prior = teams[dep.record["team_id"]]
+        prior[0] += dep.confirmed
+        prior[1] += dep.proposed
+
     active = {}
     plain = 0
     shared = set()
@@ -116,6 +124,8 @@ def markets(fleet, day, slots):
         state = Options(world, dep, accepted)
         if state.roots:
             active[name] = state
+            hits, total = teams[dep.record["team_id"]]
+            state.reliability = Fraction(hits - dep.confirmed, total - dep.proposed)
             for col in state.roots:
                 if col.pkg[0] == "plain":
                     plain += 1
@@ -159,7 +169,7 @@ def offers(active, slots):
 
 
 def expected_gain(state, i):
-    """Relative completion estimate with one prior success and one failure.
+    """Relative completion estimate with a prior from the other installations.
 
     Treat a still-unchanged version as weak evidence against another
     attempt. This affects competition only, never the legal move set.
@@ -194,7 +204,7 @@ def allocate(world, active, slots):
                 continue
             # Prior paid targets on this installation earn no second gain.
             gain = sum(expected_gain(state, i) for i in indices(extra))
-            members.append((gain * state.dep.record["criticality"], name))
+            members.append((gain * state.dep.record["criticality"] * state.reliability, name))
         if not members:
             generation.pop(key, None)
             return
