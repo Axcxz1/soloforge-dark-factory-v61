@@ -5,6 +5,7 @@ from collections import defaultdict
 from fractions import Fraction
 from heapq import heappop, heappush
 from itertools import accumulate
+from math import lcm
 
 from constraints import Options, Universe, span
 from inventory import indices
@@ -103,14 +104,6 @@ def markets(fleet, day, slots):
         col = columns[pkg] = Targets(fleet.catalog, pkg, offset)
         offset = col.end
     world = Universe(fleet.catalog, columns)
-    # Learn only from the team's other deployments. Evidence for this
-    # installation is already accounted for in its unresolved attempts.
-    teams = defaultdict(lambda: [1, 2])
-    for dep in fleet.deployments.values():
-        prior = teams[dep.record["team_id"]]
-        prior[0] += dep.confirmed
-        prior[1] += dep.proposed
-
     active = {}
     plain = 0
     shared = set()
@@ -124,8 +117,6 @@ def markets(fleet, day, slots):
         state = Options(world, dep, accepted)
         if state.roots:
             active[name] = state
-            hits, total = teams[dep.record["team_id"]]
-            state.reliability = Fraction(hits - dep.confirmed, total - dep.proposed)
             for col in state.roots:
                 if col.pkg[0] == "plain":
                     plain += 1
@@ -143,15 +134,44 @@ def markets(fleet, day, slots):
     return world, active
 
 
+def joint_targets(groups, ballots, active):
+    """Also offer the single release giving the most total positive relief.
+
+    When individual favorites disagree, a common destination may beat
+    every smaller group. Keep only one extra offer per shared package.
+    """
+    for col, votes in ballots.items():
+        if len({move for _, _, move in votes}) == 1:
+            continue
+        scores = [0] * len(col.codes)
+        # Compare the retry-adjusted gains as integers in the same units.
+        divisors = [2 + active[name].dep.attempts.get(col.pkg, 0) for name, _, _ in votes]
+        scale = lcm(*divisors)
+        for (name, eligible, _), divisor in zip(votes, divisors):
+            state = active[name]
+            prices = state.value(col)
+            factor = state.dep.record["criticality"] * (scale // divisor)
+            for j in indices(eligible >> col.start):
+                if prices[j] > 0:
+                    scores[j] += factor * prices[j]
+        best = max(range(len(scores)), key=lambda j: (scores[j], j))
+        if scores[best] > 0:
+            move = 1 << (col.start + best)
+            groups[move, ""] = [name for name, eligible, _ in votes if eligible & move]
+
+
 def offers(active, slots):
     groups = defaultdict(list)
     proposals = {}
+    ballots = defaultdict(list)
     for name, state in active.items():
         covered = 0
         for col, targets in state.roots.items():
             single = targets & ~state.blocked
             if single:
                 moves = 1 << state.best(single)
+                if col.pkg[0] != "plain":
+                    ballots[col].append((name, single, moves))
             elif slots > 1 and not targets & covered:
                 # Same installed releases, pricing and anchor have the
                 # same preferred completion before any credits are spent.
@@ -165,11 +185,12 @@ def offers(active, slots):
             if moves:
                 owner = name if col.pkg[0] == "plain" else ""
                 groups[moves, owner].append(name)
+    joint_targets(groups, ballots, active)
     return groups
 
 
 def expected_gain(state, i):
-    """Relative completion estimate with a prior from the other installations.
+    """Relative completion estimate with one prior success and one failure.
 
     Treat a still-unchanged version as weak evidence against another
     attempt. This affects competition only, never the legal move set.
@@ -204,7 +225,7 @@ def allocate(world, active, slots):
                 continue
             # Prior paid targets on this installation earn no second gain.
             gain = sum(expected_gain(state, i) for i in indices(extra))
-            members.append((gain * state.dep.record["criticality"] * state.reliability, name))
+            members.append((gain * state.dep.record["criticality"], name))
         if not members:
             generation.pop(key, None)
             return

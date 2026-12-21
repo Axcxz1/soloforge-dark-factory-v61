@@ -143,7 +143,13 @@ is possible, search for a simultaneous repair. Price the entire bundle,
 charging retained overdue penalties as well as risk introduced by any
 target. Prefer newer versions on equal relief. This can prevent a repeated
 patch but leaves fewer options later. Group identical non-plain bundles
-across deployments. Rank total relief divided by distinct slots. A plain
+across deployments. If the best individual single upgrades of a shared
+package differ, also offer the one legal destination that maximizes the
+sum of positive retry-adjusted relief across its eligible installations.
+This compares at most one release domain per installation and adds at most
+one group per package. A compromise can leave some exposures for later,
+even when each deployment could close more on its own.
+Rank total relief divided by distinct slots. A plain
 upgrade always takes its own slot. Reprice affected offers as slots are
 bought or incompatible destinations removed. Give overlapping support
 moves credit only once on a deployment. Complete any remaining mandatory
@@ -161,14 +167,12 @@ Only unaccepted exposures can anchor a proposal. Subtract accepted days
 from charges even on newly introduced exposures, then add any payable
 overdue days for retained exposures. A plan does not change what runs.
 Failed upgrades can be proposed again without requiring a new scan first.
-In competition for slots, estimate the probability of completion from the
-same team's other deployments. Count exact destinations confirmed by a
-new current scan dated at or after the proposal. Give one success and one
-failure as the starting estimate. Then multiply that rate by 2/(2+n), where
-n counts earlier proposals on this installation since the last observed
-version change. A new proposal supersedes the previous pending destination.
-Delayed reporting or unrelated releases can bias this estimate. No amount
-of uncertainty removes an otherwise mandatory repair.
+In competition for slots, multiply relief by 2/(2+n), where n counts
+earlier proposals on the same installation since the last observed
+version change. This compares the completion estimate from a uniform
+prior and n apparent failures with that for a new decision. A delayed
+scan or independent reinstallation can make this estimate inaccurate.
+No amount of uncertainty removes an otherwise mandatory repair.
 
 Each release is one bit. Merged advisory intervals give costs by prefix
 sum. Requirement ranges and a reverse sweep build symmetric conflict masks.

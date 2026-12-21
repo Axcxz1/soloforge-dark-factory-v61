@@ -129,23 +129,23 @@ class Revisions(unittest.TestCase):
         self.assertEqual(self.call("/summary?as_of=3&known=15")["risk"], 325)
         self.assertEqual(self.call("/summary?as_of=16")["risk"], 0)
 
-    def test_other_deployments(self):
-        config = common.setup_data(4)
-        for dep in config["deployments"][2:]:
-            dep["team_id"] = "s"
-        config["deployments"][3]["criticality"] = 4
-        self.call("/_test/reset", config, status=204)
+    def test_common_destination(self):
+        self.call("/_test/reset", common.setup_data(2), status=204)
+        for version in ("1", "2", "3"):
+            self.publish("lib", version)
+        self.publish("app", "1", need("lib", hi="3"))
         for v in (1, 2):
             self.call("/releases", dict(common.release(v), day=0), "feed", 201)
-        self.call("/advisories", common.advisory("a", 90, upper="2.0.0"), "feed", 201)
-        for i in (0, 2):
-            self.scan(0, [common.release(1)], i)
-        self.assertEqual(len(self.moves(0, 2)), 2)
-        self.scan(0, [common.release(2)], 2)
-        for i in (1, 3):
-            self.scan(1, [common.release(1)], i)
-        self.transfer()
-        self.assertEqual(self.moves(1, 1)[0]["deployment_id"], "d003")
+        self.advise("lib", "a", 60)
+        self.call("/advisories", dict(common.advisory("b", 10, upper="3"),
+                  ecosystem="heron", package="lib"), "feed", 201)
+        self.call("/advisories", common.advisory("c", 99, upper="2.0.0"), "feed", 201)
+        self.scan(0, [installed("app"), installed("lib"), common.release(1)])
+        self.scan(0, [installed("lib")], 1)
+        # The two preferred versions save 60 and 70 separately. Both
+        # can use version 2, worth 120 together against the plain 99.
+        self.assertEqual(self.moves(0, 1), [dict(installed("lib", "2"), deployment_id=name)
+                                           for name in ("d000", "d001")])
 
     def test_unconfirmed_competition(self):
         for p, severity in (("a", 90), ("b", 75)):
